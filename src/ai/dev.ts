@@ -1,1 +1,6 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/summarize-image-content.ts';
+import '@/ai/flows/generate-response.ts';
+import '@/ai/flows/analyze-and-flag-pii.ts';
