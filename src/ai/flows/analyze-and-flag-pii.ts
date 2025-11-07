@@ -11,18 +11,23 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
+const PiiRegionSchema = z.object({
+  text: z.string().describe('The detected PII text.'),
+  type: z.string().describe('The type of PII detected (e.g., EMAIL, PHONE_NUMBER).'),
+});
+
 const AnalyzeAndFlagPiiInputSchema = z.object({
   imageDataUri: z
     .string()
     .describe(
-      'A photo to analyze, as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.' 
+      "A photo to analyze, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'." 
     ),
 });
 export type AnalyzeAndFlagPiiInput = z.infer<typeof AnalyzeAndFlagPiiInputSchema>;
 
 const AnalyzeAndFlagPiiOutputSchema = z.object({
   containsPii: z.boolean().describe('Whether the image contains PII.'),
-  piiTypes: z.array(z.string()).describe('List of PII types found in the image.'),
+  piiRegions: z.array(PiiRegionSchema).describe('List of PII regions found in the image.')
 });
 export type AnalyzeAndFlagPiiOutput = z.infer<typeof AnalyzeAndFlagPiiOutputSchema>;
 
@@ -41,12 +46,15 @@ const prompt = ai.definePrompt({
   - Phone numbers (e.g., +1-555-555-5555)
   - Social Security numbers (e.g., XXX-XX-XXXX)
   - Names (e.g., John Doe, Jane Smith)
+  - Credit Card Numbers
+  - Addresses
+  - Dates of Birth
 
-  Analyze the following image and set the \"containsPii\" field to true if any PII is found. Also, populate the \"piiTypes\" array with the types of PII found.
+  Analyze the following image and set the "containsPii" field to true if any PII is found. Also, populate the "piiRegions" array with objects containing the text and type of PII found.
 
   Image: {{media url=imageDataUri}}
-  If no PII is found, set \"containsPii\" to false and the \"piiTypes\" array to empty.
-  Return the output in JSON format with the \"containsPii\" and \"piiTypes\" fields.
+  If no PII is found, set "containsPii" to false and the "piiRegions" array to empty.
+  Return the output in JSON format.
 `,
 });
 

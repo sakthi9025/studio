@@ -6,6 +6,7 @@ import { ImagePlus, Send } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { PiiAlertDialog } from './pii-alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { redactImage } from '@/ai/flows/redact-image';
 
 interface ChatInputProps {
   onSendMessage: (text?: string, imageDataUri?: string) => void;
@@ -66,8 +67,25 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
     event.target.value = '';
   };
 
-  const handleConfirmSend = () => {
-    onSendMessage(text.trim(), imageDataUrl!);
+  const handleConfirmSend = async (redactionsToApply: string[]) => {
+    if (!imageDataUrl) return;
+
+    let finalImageDataUri = imageDataUrl;
+    if (redactionsToApply.length > 0) {
+      try {
+        const result = await redactImage({ imageDataUri: imageDataUrl, redactions: redactionsToApply });
+        finalImageDataUri = result.redactedImageDataUri;
+      } catch (error) {
+        console.error('Image redaction failed:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Redaction Failed',
+          description: 'Could not redact the image. Sending the original instead.',
+        });
+      }
+    }
+    
+    onSendMessage(text.trim(), finalImageDataUri);
     setText('');
     setImageDataUrl(null);
   };
