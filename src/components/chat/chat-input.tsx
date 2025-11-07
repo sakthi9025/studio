@@ -5,8 +5,10 @@ import { Button } from '@/components/ui/button';
 import { ImagePlus, Send } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { PiiAlertDialog } from './pii-alert-dialog';
+import { PiiTextAlertDialog } from './pii-text-alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { redactImage } from '@/ai/flows/redact-image';
+import { analyzeAndFlagPii } from '@/ai/flows/analyze-and-flag-pii';
 
 interface ChatInputProps {
   onSendMessage: (text?: string, imageDataUri?: string) => void;
@@ -21,9 +23,39 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const [isTextPiiModalOpen, setIsTextPiiModalOpen] = useState(false);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (isLoading || (!text.trim() && !imageDataUrl)) return;
+
+    if (text.trim() && !imageDataUrl) {
+      // Create a dummy image for text analysis as the flow requires an image
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 100;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'black';
+        ctx.font = '16px Arial';
+        ctx.fillText(text, 10, 50);
+      }
+      const dummyImageDataUri = canvas.toDataURL();
+      try {
+        const piiResult = await analyzeAndFlagPii({ imageDataUri: dummyImageDataUri });
+        if (piiResult.containsPii) {
+          setIsTextPiiModalOpen(true);
+          return;
+        }
+      } catch (error) {
+        console.error('Text PII analysis failed:', error);
+        // Fail open, send original text
+      }
+    }
+    
+    // If there's an image, the PiiAlertDialog will be triggered on its own.
+    // If no text PII, or if there is an image, send directly.
     onSendMessage(text.trim(), imageDataUrl ?? undefined);
     setText('');
     setImageDataUrl(null);
@@ -67,7 +99,7 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
     event.target.value = '';
   };
 
-  const handleConfirmSend = async (redactionsToApply: string[]) => {
+  const handleConfirmImageSend = async (redactionsToApply: string[]) => {
     if (!imageDataUrl) return;
 
     let finalImageDataUri = imageDataUrl;
@@ -88,6 +120,13 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
     onSendMessage(text.trim(), finalImageDataUri);
     setText('');
     setImageDataUrl(null);
+  };
+
+  const handleConfirmTextSend = (redactedText: string) => {
+    onSendMessage(redactedText, imageDataUrl ?? undefined);
+    setText('');
+    setImageDataUrl(null);
+    setIsTextPiiModalOpen(false);
   };
 
   return (
@@ -135,8 +174,15 @@ export function ChatInput({ onSendMessage, isLoading }: ChatInputProps) {
       {imageDataUrl && (
         <PiiAlertDialog
           imageDataUrl={imageDataUrl}
-          onConfirm={handleConfirmSend}
+          onConfirm={handleConfirmImageSend}
           onCancel={() => setImageDataUrl(null)}
+        />
+      )}
+       {isTextPiiModalOpen && (
+        <PiiTextAlertDialog
+          originalText={text}
+          onConfirm={handleConfirmTextSend}
+          onCancel={() => setIsTextPiiModalOpen(false)}
         />
       )}
     </>
