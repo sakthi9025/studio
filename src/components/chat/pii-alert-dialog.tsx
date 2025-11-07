@@ -13,7 +13,7 @@ import {
 import { useEffect, useState, useMemo } from 'react';
 import { analyzeAndFlagPii } from '@/ai/flows/analyze-and-flag-pii';
 import { redactImage } from '@/ai/flows/redact-image';
-import { ShieldAlert, Loader2, Check, ChevronsUpDown } from 'lucide-react';
+import { ShieldAlert, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -168,7 +168,7 @@ export function PiiAlertDialog({ imageDataUrl, onConfirm, onCancel }: PiiAlertDi
                     <h4 className="font-semibold text-center mb-2 text-sm">Redacted Preview</h4>
                     <div className="relative w-full aspect-[4/3] border rounded-md bg-muted/20 flex items-center justify-center">
                         {redactionPreviewLoading && <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />}
-                        {!redactionPreviewLoading && redactedPreviewUrl && <Image src={redactedPreviewUrl} alt="Redacted Preview" layout="fill" className="object-contain"/>}
+                        {!redactionPreviewLoading && redactedPreviewUrl && <Image src={redactedPreviewUrl} alt="Redacted Preview" fill className="object-contain"/>}
                         {!redactionPreviewLoading && !redactedPreviewUrl && selectedRedactions.length > 0 && <p className="text-xs text-muted-foreground">Preview unavailable</p>}
                         {!redactionPreviewLoading && selectedRedactions.length === 0 && <p className="text-xs text-muted-foreground text-center p-4">Select items to see a redacted preview</p>}
                     </div>
